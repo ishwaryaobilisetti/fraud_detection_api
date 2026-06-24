@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Data & models
+data/
+mlruns/
+mlflow.db
+
+# IDE
+.vscode/
+.idea/
+
+# Environment
+.env
+
+# Docker
+.docker/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Coverage
+.coverage
+htmlcov/

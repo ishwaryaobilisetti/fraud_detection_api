@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: mlflow_db
+      POSTGRES_USER: mlflow_user
+      POSTGRES_PASSWORD: mlflow_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow_user -d mlflow_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mlflow:
+    image: python:3.10-slim
+    ports:
+      - "5000:5000"
+    environment:
+      MLFLOW_TRACKING_URI: postgresql://mlflow_user:mlflow_password@db/mlflow_db
+      MLFLOW_BACKEND_STORE_URI: postgresql://mlflow_user:mlflow_password@db/mlflow_db
+      MLFLOW_ARTIFACT_STORE_URI: /mlruns
+      MLFLOW_ALLOW_ORIGINS: "*"
+    working_dir: /mlruns
+    volumes:
+      - mlflow_artifacts:/mlruns
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "pip install --no-cache-dir mlflow==2.18.0 psycopg2-binary &&
+             exec mlflow server --backend-store-uri postgresql://mlflow_user:mlflow_password@db/mlflow_db --default-artifact-root /mlruns --host 0.0.0.0 --port 5000 --serve-artifacts"
+
+  fraud-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - mlflow_artifacts:/mlruns
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_NAME: FraudDetectionModel
+      MODEL_VERSION: latest
+      APP_NAME: "Fraud Detection API"
+    depends_on:
+      mlflow:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  db_data:
+  mlflow_artifacts:
